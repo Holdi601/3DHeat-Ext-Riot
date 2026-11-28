@@ -16,6 +16,14 @@
 - New-content hooks for the extractor kit: each game's catalogue as content (`contents`,
   `extract_content`) and the install's ids by kind (`catalog_items`: agent, ability, champion), so new
   agents, abilities and champions after a patch are listed.
+- The shared app (3DHeat extractor kit) with new-content detection: `status --json` reports the content
+  entries (catalogue, models) and the install's new items beside the maps, `extract --content` /
+  `extract content:<id>`, and `check-new [--json] [--auto-extract]`, the unattended check that skips the
+  game while it runs or updates and extracts only what is new (never replaces files).
+- Maps extracted before the extract record (`.heat3d-extract.json`) existed are no longer all called
+  outdated: when every output is newer than the game files it was made from it counts as current
+  (`"untracked": true` in `status --json`, not recorded), otherwise outdated. A game file rewritten
+  within the same second as its record is compared by its content.
 
 ## 0.3.0
 
