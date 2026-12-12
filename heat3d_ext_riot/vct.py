@@ -968,7 +968,7 @@ class Game:
                 near = [(abs(t - ev["time"][i]), loc or "", wp) for t, loc, wp in blows.get((ev["playerId"][i], ev["otherId"][i]), [])
                         if abs(t - ev["time"][i]) <= 0.5]
                 # events-table row of a kill -> (where the blow hit: HEAD, BODY, LEG, GENERAL; through a wall)
-                self.kill_info[i] = min(near)[1:] if near else (None, None)
+                self.kill_info[i] = min(near, key=lambda n: n[0])[1:] if near else (None, None)
 
     # ---- names
 

@@ -311,3 +311,14 @@ def test_cli_nothing(tmp_path):
     assert cli.main(["vct", str(tmp_path / "x.json"), "-o", str(tmp_path / "out")]) == 2
     assert cli.main(["vct", str(tmp_path / "x.json"), "-o", str(tmp_path / "out"), "--esports-data",
                      str(tmp_path / "missing")]) == 2
+
+
+def test_two_killing_blows(tmp_path):
+    """Two damage events that both killed, at one moment (one without `wallPen`): the kill still gets its blow."""
+    events = fake.game("2024")
+    i, blow = next((i, e) for i, e in enumerate(events) if "damageEvent" in e)
+    twin = json.loads(json.dumps(blow))
+    del twin["damageEvent"]["wallPen"]
+    events.insert(i + 1, twin)
+    _f, doc = convert(tmp_path, events)
+    assert doc["kills"][0]["headshot"] is True
