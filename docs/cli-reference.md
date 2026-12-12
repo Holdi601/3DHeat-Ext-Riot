@@ -134,7 +134,7 @@ ROFL1 chunk table entry: `id`, `type` (1 `chunk`, 2 `keyframe`), `length`, `next
 
 Per game: `<game>.parquet`, `<game>.match.json` (`format`: `heat3d-valorant-match`), `<game>.events.parquet`, `<game>.units.parquet`, `<game>.props.parquet`. The table's hints: `kind` `valorant-vct`, axes `{"up": "z", "flipX": false, "flipY": false, "flipZ": false, "scale": 0.01}`.
 
-Read from each snapshot per player (`<game>.units.parquet`): `time`, `timeWithPauses`, `wallTime`, `sequence`, `playback`, `stage`, `phase`, `playerId`, `alive`, `kills`, `deaths`, `assists`, `money`, `score`, `roundScore`, `health`, `armor`, `x`, `y`, `z`, `vx`, `vy`, `vz`, `dirX`, `dirY`, `dirZ`, `weapon`, `weaponGuid`, `weaponSlot`, `ammo`, `ammoReserve`, `downed`, `downedAt`, `hasSpike`, `ability1`, `ability2`, `grenade`, `ultimate`, `ultimateMax`, `timeoutLeft`, `samples`.
+Read from each snapshot per player (`<game>.units.parquet`): `time`, `timeWithPauses`, `wallTime`, `sequence`, `playback`, `stage`, `phase`, `playerId`, `alive`, `kills`, `deaths`, `assists`, `money`, `score`, `roundScore`, `health`, `armor`, `x`, `y`, `z`, `vx`, `vy`, `vz`, `dirX`, `dirY`, `dirZ`, `weapon`, `weaponGuid`, `weaponSlot`, `ammo`, `ammoReserve`, `downed`, `downedAt`, `downedAtWithPauses`, `deadAt`, `deadAtWithPauses`, `loadoutValue`, `hasSpike`, `ability1`, `ability2`, `grenade`, `ultimate`, `ultimateMax`, `timeoutLeft`, `samples`.
 
 Each item, ability and observer (`<game>.props.parquet`): `time`, `type`, `playerId`, `observerId`, `observer`, `tagLine`, `followedPlayerId`, `slot`, `guid`, `name`, `equipped`, `inMagazine`, `inReserve`, `baseCharges`, `temporaryCharges`, `maxCharges`, `abilityType`, `skin`, `skinGuid`, `skinLevel`, `skinLevelGuid`, `chroma`, `chromaGuid`, `charm`, `charmGuid`.
 

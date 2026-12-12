@@ -54,7 +54,7 @@ and one kind of news:
 | `configuration` | the teams, the players (name, account, agent) and the map |
 | `damageEvent`, `playerDied` | who hit whom, where on the body, how much, with what, through a wall or not; who killed whom with whose help |
 | `abilityUsed` | who used which ability (from 2023) |
-| `inventoryTransaction` | buys, sales, drops and pick-ups |
+| `inventoryTransaction` | buys, sales, drops and pick-ups; newer files add the price and, when a teammate paid, who paid |
 | `spikeStatus`, `spikePlant...`, `spikeDefuse...` | who carries the spike, plants and defuses it, and where it was planted (plants and defuses from 2023) |
 | `roundStarted`, `roundDecided`, `roundEnded`, `gamePhase`, `gameDecided` | the rounds: who attacks, who won and how, the buy phase, the end |
 | `playerSpawn`, `playerDowned`, `playerRevived`, `playerRecovered`, `roundCeremony`, `roundRollback`, `observerTarget` | the rest |
@@ -71,7 +71,7 @@ Per game, named after the game's id (`val:<id>` is written `val_<id>`):
 | `<game>.parquet` | the table 3DHeat draws: a row for every place a player was, and a row for every event at the place it happened (below) |
 | `<game>.match.json` | the match: map, game version, start, teams, players, every round, every kill, and the self-check |
 | `<game>.events.parquet` | every event except the snapshots, one row each: read into columns, and kept whole as JSON in `text` |
-| `<game>.units.parquet` | every player at every snapshot, alive or dead: scoreboard, money, health, armour, place, item in hand |
+| `<game>.units.parquet` | every player at every snapshot, alive or dead: scoreboard, money, what their kit is worth (`loadoutValue`), health, armour, place, item in hand, and when they died (`deadAt`) or went down (`downedAt`) |
 | `<game>.props.parquet` | every snapshot's weapons (bullets, skins, charms), ability charges and observer cameras, a row each |
 
 Nothing the file holds is left out: what is not in a column is in the
@@ -79,7 +79,9 @@ events table's `text`. The match document's `selfCheck.completeness` counts
 every kind of entry the file had and where it went
 ([Converters keep everything](https://holdi601.github.io/3DHeat/converters.html)).
 A field the tool does not know yet is listed in `selfCheck.unknownFields`,
-and the entry that holds it is kept whole in the events table.
+and the entry that holds it is kept whole in the events table. For a
+snapshot only the unknown fields are kept there (with the player they belong
+to), because the rest is already in the units and props tables.
 
 ### The table
 
@@ -93,9 +95,9 @@ and the entry that holds it is kept whole in the events table.
 | `life` | counts up at every spawn and every new round, so a track never jumps from a death to a spawn |
 | `x`, `y`, `z`, `vx`, `vy`, `vz` | where, and how fast (units a second) |
 | `dirX`, `dirY`, `dirZ`, `yaw`, `pitch` | where the player looks: a direction, and as angles in degrees |
-| `health`, `armor`, `weapon`, `weaponSlot`, `ammo`, `ammoReserve`, `hasSpike`, `money`, `kills`, `deaths`, `assists`, `score`, `roundScore`, `ability1`, `ability2`, `grenade`, `ultimate`, `ultimateMax` | the player's state at the latest snapshot (once a second) |
+| `health`, `armor`, `weapon`, `weaponSlot`, `ammo`, `ammoReserve`, `hasSpike`, `money`, `loadoutValue`, `kills`, `deaths`, `assists`, `score`, `roundScore`, `ability1`, `ability2`, `grenade`, `ultimate`, `ultimateMax` | the player's state at the latest snapshot (once a second) |
 | `alive`, `teamAlive`, `enemyAlive` | 0 on a death row; players alive on each side at the latest snapshot |
-| `other`, `otherId`, `otherAgent`, `value`, `text`, `headshot`, `placed` | an event's other player (the victim of a kill, the killer of a death), its number (damage, charges), its words (weapon, ability), a headshot, and how its place was found |
+| `other`, `otherId`, `otherAgent`, `value`, `text`, `headshot`, `placed` | an event's other player (the victim of a kill, the killer of a death), its number (damage, charges, price), its words (weapon, ability), a headshot, and how its place was found |
 | `won`, `matchWon`, `roundEndReason`, `mapSide`, `mapSideFrom` | who won the round and the match, how the round ended, the side of the map (defending 1, attacking 2), as in every 3DHeat converter |
 
 An event is placed where it happened: a kill where the killer stood, a death

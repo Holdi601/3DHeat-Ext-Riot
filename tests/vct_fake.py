@@ -71,6 +71,10 @@ def snapshot(w: Writer, t: float, alive: set[int], spike_with: int | None = None
                           {"baseCharges": 3, "ability": _ref(PLAYERS[pid][2].upper(), "ULTIMATE"), "temporaryCharges": 0,
                            "maxCharges": 7}],
         }
+        if w.style == "2024":
+            p["loadoutValue"] = 3900 + pid
+            if pid not in alive:
+                p["deadState"] = {"deathTime": {"includedPauses": "14.610s", "omittingPauses": "13.610s"}}
         if spike_with == pid:
             p["inventory"].append({"slot": {"slot": "LEVEL"}, "guid": SPIKE, "displayName": "SPIKE"})
         if pid in alive:
@@ -157,6 +161,11 @@ def game(style: str = "2024", rounds_to_play: int = 2) -> list[dict[str, Any]]:
     w.add(20.0, "roundStarted", {"roundNumber": 2, "spikeMode": mode(BLUE, RED, 2, [r1])})
     w.add(20.1, "gamePhase", {"phase": "ROUND_STARTING", "roundNumber": 1})
     w.add(22.0, "gamePhase", {"phase": "IN_ROUND", "roundNumber": 1})
+    if style == "2024":  # Delta buys a Vandal for Charlie, then Charlie picks something up
+        w.add(20.5, "inventoryTransaction", {"player": {"value": 3}, "purchasingPlayer": {"value": 4}, "price": 2900,
+                                             "weapon": _ref(VANDAL, "PRIMARY"), "transactionType": "FULFILL_REQUEST"})
+        w.add(20.6, "inventoryTransaction", {"player": {"value": 3}, "price": 0, "objective": _ref(SPIKE, "LEVEL"),
+                                             "transactionType": "PICK_UP"})
     alive = {1, 2, 3, 4}
     for t in range(21, 30):
         snapshot(w, float(t), alive)

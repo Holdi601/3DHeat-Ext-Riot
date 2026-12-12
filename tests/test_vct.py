@@ -160,11 +160,17 @@ def test_side_tables(tmp_path):
     assert (dmg["value"], dmg["value2"], dmg["detail"], dmg["killEvent"], dmg["wallPen"]) == (150, 150, "HEAD", 1, 0)
     plant = ev.filter(pc.equal(ev["type"], "spikePlantCompleted")).to_pylist()[0]
     assert (plant["x"], plant["placed"]) == (4321.0, "exact")
+    buy, pick = ev.filter(pc.equal(ev["type"], "inventoryTransaction")).to_pylist()
+    assert has(buy, {"player": "BBB Charlie", "otherId": 4, "other": "BBB Delta", "value": 2900,
+                     "detail": "FULFILL_REQUEST", "name": "Vandal"})
+    assert (pick["value"], pick["otherId"], pick["detail"]) == (0, None, "PICK_UP")
 
     units = table(files, ".units")
     assert units.num_rows == 18 * 4  # every player at every snapshot with players (the first has none)
     dead = units.filter(pc.and_(pc.equal(units["player"], "BBB Charlie"), pc.equal(units["time"], 15.0))).to_pylist()[0]
     assert dead["alive"] == 0 and dead["x"] is None and dead["money"] == 1003 and dead["kills"] == 3
+    assert (dead["deadAt"], dead["deadAtWithPauses"], dead["loadoutValue"]) == (13.61, 14.61, 3903)
+    assert "unknownFields" not in _doc["selfCheck"]  # the 2024 fields (loadout, deadState, price) are decoded
     assert set(units["round"].to_pylist()) == {1, 2}
 
     props = table(files, ".props")
@@ -220,21 +226,26 @@ def test_unknown_fields_kept(tmp_path):
     snaps = [e for e in events if "snapshot" in e]
     snaps[3]["snapshot"]["timeout"] = {"remainingDuration": "30s"}  # known: a timeout's time left
     snaps[4]["snapshot"]["somethingNew"] = {"value": 1}
+    snaps[5]["snapshot"]["players"][1]["newStat"] = 7
     died = next(e for e in events if "playerDied" in e)
     died["playerDied"]["newField"] = True
     events.append({"platformGameId": fake.PLATFORM_ID, "brandNewEvent": {"a": 1},
                    "metadata": {"eventTime": {"omittingPauses": "31.000s", "includedPauses": "32.000s"}}})
     files, doc = convert(tmp_path, events)
     check = doc["selfCheck"]
-    assert check["unknownFields"]["snapshot"] == {"snapshot.somethingNew": 1}
+    assert check["unknownFields"]["snapshot"] == {"snapshot.somethingNew": 1, "snapshot.players[].newStat": 1}
     assert check["unknownFields"]["playerDied"] == {"playerDied.newField": 1}
     types = check["completeness"]["types"]
-    assert types["snapshot"]["partial"] == 1 and types["playerDied"]["partial"] == 1
+    assert types["snapshot"]["partial"] == 2 and types["playerDied"]["partial"] == 1
     assert types["brandNewEvent"] == {"seen": 1, "decoded": 0, "partial": 0, "raw": 1, "lost": 0}
     assert check["completeness"]["lost"] == 0
     ev = table(files, ".events")
     kept = ev.filter(pc.equal(ev["type"], "snapshot")).to_pylist()
-    assert len(kept) == 1 and json.loads(kept[0]["text"])["snapshot"]["somethingNew"] == {"value": 1}
+    assert len(kept) == 2 and json.loads(kept[0]["text"])["snapshot"] == {"somethingNew": {"value": 1}}
+    # only what was not read is kept, with the player it belongs to; the rest is in the units and props tables
+    second = json.loads(kept[1]["text"])
+    assert second["snapshot"] == {"players": [None, {"newStat": 7, "playerId": {"value": 2}}, None, None]}
+    assert second["metadata"] == snaps[5]["metadata"]
     assert ev.filter(pc.equal(ev["type"], "brandNewEvent")).num_rows == 1
     units = table(files, ".units")
     assert 30.0 in units["timeoutLeft"].to_pylist()

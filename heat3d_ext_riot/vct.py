@@ -296,6 +296,31 @@ def _unknown(v: Any, tree: dict[str, Any], path: str, out: dict[str, int]) -> No
                 _unknown(x, sub, path + "[]", out)
 
 
+def _rest(v: Any, tree: dict[str, Any]) -> Any:
+    """The parts of `v` that `tree` does not name (None when there are none), each with the id of the player or
+    observer it belongs to; a list keeps its places (None where nothing is left)."""
+    if isinstance(v, dict):
+        if not tree:
+            return v or None
+        out = {}
+        for k, x in v.items():
+            sub = tree.get(k)
+            if sub is None:
+                out[k] = x
+            elif isinstance(x, (dict, list)) and (r := _rest(x, sub)) is not None:
+                out[k] = r
+        if out:
+            out.update({k: v[k] for k in ("playerId", "observerId") if k in v and k not in out})
+        return out or None
+    if isinstance(v, list):
+        sub = tree.get("[]")
+        if sub is None:
+            return v or None
+        items = [_rest(x, sub) if isinstance(x, (dict, list)) else None for x in v]
+        return items if any(i is not None for i in items) else None
+    return None
+
+
 def _tag(names: list[str]) -> str | None:
     """The team tag every name starts with (`"ABC Name"` -> `"ABC"`), if they share one."""
     tags = {n.split(" ", 1)[0] for n in names if " " in n.strip()}
@@ -392,10 +417,11 @@ UNIT = {"time": "f64", "timeWithPauses": "f64", "wallTime": "text", "sequence": 
         "money": "i32", "score": "i32", "roundScore": "i32", "health": "f32", "armor": "f32", "x": "f32", "y": "f32",
         "z": "f32", "vx": "f32", "vy": "f32", "vz": "f32", "dirX": "f32", "dirY": "f32", "dirZ": "f32", "weapon": "str",
         "weaponGuid": "str", "weaponSlot": "str", "ammo": "i16", "ammoReserve": "i16", "downed": "i8", "downedAt": "f64",
-        "hasSpike": "i8", "ability1": "f32", "ability2": "f32", "grenade": "f32", "ultimate": "f32", "ultimateMax": "f32",
+        "downedAtWithPauses": "f64", "deadAt": "f64", "deadAtWithPauses": "f64", "loadoutValue": "i32", "hasSpike": "i8",
+        "ability1": "f32", "ability2": "f32", "grenade": "f32", "ultimate": "f32", "ultimateMax": "f32",
         "timeoutLeft": "f32", "samples": "i16"}
 #: The snapshot's state carried onto each sample.
-STATE = ("health", "armor", "downed", "weapon", "weaponSlot", "ammo", "ammoReserve", "hasSpike", "money", "kills",
+STATE = ("health", "armor", "downed", "weapon", "weaponSlot", "ammo", "ammoReserve", "hasSpike", "money", "loadoutValue", "kills",
          "deaths", "assists", "score", "roundScore", "ability1", "ability2", "grenade", "ultimate", "ultimateMax")
 #: Each inventory item, ability and observer at every snapshot (the props table).
 PROP = {"time": "f64", "type": "str", "playerId": "i16", "observerId": "i16", "observer": "str", "tagLine": "str",
@@ -567,8 +593,9 @@ class Game:
         body = e.get(kinds[0]) if len(kinds) == 1 else None
         if kind == "snapshot" and isinstance(body, dict):
             self._snapshot(body, meta)
-            if unknown:  # kept whole as well, so the fields not decoded are not lost
-                self._event(kind, {}, e, meta)
+            if unknown:  # the fields not decoded are kept (only they: the rest is in the units and props tables)
+                self._event(kind, {}, {**{k: v for k, v in e.items() if k != kind},
+                                       kind: _rest(body, TREES[kind]) if known else body}, meta)
             self._count(kind, "partial" if unknown else "decoded")
             return
         try:
@@ -646,7 +673,8 @@ class Game:
             row.update(playerId=_v(b, "playerId"), value=_num(b.get("chargesConsumed")))
             item = ("ability", b.get("ability"))
         elif kind == "inventoryTransaction":
-            row.update(playerId=_v(b, "player"), detail=b.get("transactionType"))
+            row.update(playerId=_v(b, "player"), detail=b.get("transactionType"), value=_num(b.get("price")),
+                       otherId=_v(b, "purchasingPlayer"))
             item = next(((k, b[k]) for k in ("weapon", "armor", "ability", "objective") if b.get(k)), None)
         elif kind == "spikeStatus":
             row.update(playerId=_v(b, "carrier"), detail=b.get("status"))
@@ -755,7 +783,9 @@ class Game:
                              "kills": p.get("kills"), "deaths": p.get("deaths"), "assists": p.get("assists"),
                              "score": _v(p, "scores", "combatScore", "totalScore"),
                              "roundScore": _v(p, "scores", "combatScore", "roundScore"), "hasSpike": int(spike),
-                             "timeoutLeft": timeout}
+                             "loadoutValue": p.get("loadoutValue"), "timeoutLeft": timeout,
+                             "deadAt": _seconds(_v(p, "deadState", "deathTime", "omittingPauses")),
+                             "deadAtWithPauses": _seconds(_v(p, "deadState", "deathTime", "includedPauses"))}
         for a in p.get("abilities") or []:
             col = CHARGE_COLUMNS.get(_v(a, "ability", "fallback", "inventorySlot", "slot") or "")
             if col and u.get(col) is None:
@@ -769,6 +799,7 @@ class Game:
             u.update(health=_num(alive.get("health")), armor=_num(alive.get("armor")),
                      downed=int(isinstance(alive.get("downed"), dict)),
                      downedAt=_seconds(_v(alive, "downed", "downedTime", "omittingPauses")),
+                     downedAtWithPauses=_seconds(_v(alive, "downed", "downedTime", "includedPauses")),
                      weapon=eq.get("displayName") or (ITEMS.get(guid) if guid else None) or guid, weaponGuid=guid,
                      weaponSlot=_v(eq, "slot", "slot"), ammo=_v(eq, "ammunition", "inMagazine"),
                      ammoReserve=_v(eq, "ammunition", "inReserve"))
