@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.5.0
+
+- `vct`: VALORANT pro games into 3DHeat tables, from the game files of Riot's public VCT Hackathon
+  dataset (`val_<id>.json.gz` or `.json`, one per map; a file, several, or a folder). Per game
+  `<game>.parquet`: every player's position (the samples in between the once-a-second snapshots where
+  the file has them, five a second in most files, else once a second) with view, velocity and the snapshot's
+  state (health, armour, weapon, ammunition, money, score, ability charges, spike), and every event at
+  the place it happened (kill, death, damage, ability, plant, defuse, spawn, ...), with round, round
+  clock, side, life, alive counts and the outcome and map side columns every 3DHeat converter writes.
+  `<game>.match.json`: map, version, start, teams, players with agent and side, rounds with winner, end
+  reason, sides, plant and ceremony, kills with headshots and assists, and the self-check. Everything
+  else the file holds beside it: `<game>.events.parquet` (every event, read into columns and whole),
+  `<game>.units.parquet` (every player at every snapshot), `<game>.props.parquet` (weapons, skins,
+  charms, ability charges, observers). Files of 2022 (snapshots only) and newer are both read; fields
+  the tool does not know are counted in `selfCheck.unknownFields` and kept whole. A file cut short is
+  converted as far as it goes. `--esports-data` adds the event, tournament, team and player names from
+  the dataset's esports data; `--skip-existing`, `--progress-json`. Read as a stream: a long game stays
+  well under 1.5 GB of memory. Needs pyarrow and numpy (`pip install "heat3d-ext-riot[vct]"`).
+
 ## 0.4.0
 
 - `catalog`: the installed games' catalogues from their files on disk, as `<levels>/<game>/catalog.json`

@@ -11,17 +11,20 @@ The other pages explain each command step by step.
 ## `heat3d-riot-replays`
 
 ```text
-usage: heat3d-riot-replays [-h] [--version] {list,convert,catalog} ...
+usage: heat3d-riot-replays [-h] [--version] {list,convert,catalog,vct} ...
 
 What League of Legends and VALORANT replays carry in the open
 
 positional arguments:
-  {list,convert,catalog}
+  {list,convert,catalog,vct}
     list                where League of Legends and VALORANT save replays, and the
                         replays there
     convert             each replay's open parts: <file>.json and a table (.csv)
     catalog             the installed games' agents, abilities and champions (catalog
                         --help)
+    vct                 VALORANT pro games (the game files of Riot's VCT Hackathon
+                        dataset) into 3DHeat tables: <game>.parquet, <game>.match.json
+                        and side tables
 
 options:
   -h, --help            show this help message and exit
@@ -93,6 +96,26 @@ options:
   --valorant VALORANT   VALORANT's folder (default: Riot's install record)
 ```
 
+## `vct`
+
+```text
+usage: heat3d-riot-replays vct [-h] -o OUT [--esports-data DIR] [--skip-existing]
+                               [--progress-json]
+                               game [game ...]
+
+positional arguments:
+  game                a game file (val_<id>.json.gz or .json), or a folder of them
+
+options:
+  -h, --help          show this help message and exit
+  -o, --out OUT       the folder to write to
+  --esports-data DIR  the dataset's esports-data folder (leagues, tournaments, teams,
+                      players, mapping_data): adds the event, tournament, team and
+                      player names; may be given more than once
+  --skip-existing     leave out games whose <game>.match.json is already in OUT
+  --progress-json     one JSON line per game instead of the file names
+```
+
 ## Output
 
 ### `<file>.json`
@@ -106,3 +129,13 @@ Chunk types: 0 `header`, 1 `replay_data`, 2 `checkpoint`, 3 `event`. Event group
 ### League of Legends
 
 ROFL1 chunk table entry: `id`, `type` (1 `chunk`, 2 `keyframe`), `length`, `next_chunk_id`, `offset`.
+
+### `vct`
+
+Per game: `<game>.parquet`, `<game>.match.json` (`format`: `heat3d-valorant-match`), `<game>.events.parquet`, `<game>.units.parquet`, `<game>.props.parquet`. The table's hints: `kind` `valorant-vct`, axes `{"up": "z", "flipX": false, "flipY": false, "flipZ": false, "scale": 0.01}`.
+
+Read from each snapshot per player (`<game>.units.parquet`): `time`, `timeWithPauses`, `wallTime`, `sequence`, `playback`, `stage`, `phase`, `playerId`, `alive`, `kills`, `deaths`, `assists`, `money`, `score`, `roundScore`, `health`, `armor`, `x`, `y`, `z`, `vx`, `vy`, `vz`, `dirX`, `dirY`, `dirZ`, `weapon`, `weaponGuid`, `weaponSlot`, `ammo`, `ammoReserve`, `downed`, `downedAt`, `hasSpike`, `ability1`, `ability2`, `grenade`, `ultimate`, `ultimateMax`, `timeoutLeft`, `samples`.
+
+Each item, ability and observer (`<game>.props.parquet`): `time`, `type`, `playerId`, `observerId`, `observer`, `tagLine`, `followedPlayerId`, `slot`, `guid`, `name`, `equipped`, `inMagazine`, `inReserve`, `baseCharges`, `temporaryCharges`, `maxCharges`, `abilityType`, `skin`, `skinGuid`, `skinLevel`, `skinLevelGuid`, `chroma`, `chromaGuid`, `charm`, `charmGuid`.
+
+Each event (`<game>.events.parquet`, besides names, round and place): `time`, `timeWithPauses`, `wallTime`, `sequence`, `playback`, `stage`, `phase`, `type`, `playerId`, `otherId`, `item`, `itemGuid`, `itemKind`, `slot`, `value`, `value2`, `detail`, `killEvent`, `wallPen`, `assistantIds`, `x`, `y`, `z`, `text`.

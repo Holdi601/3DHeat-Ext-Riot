@@ -3,6 +3,9 @@ heat3d-riot-replays list                               where League of Legends a
 heat3d-riot-replays convert [REPLAY|FOLDER ...] -o OUT what each .rofl and .vrf carries in the open, into OUT
 heat3d-riot-replays catalog [--game lol|valorant] [-o LEVELS] [--oodle DLL]
                                                        the installed games' agents, abilities and champions
+heat3d-riot-replays vct GAME|FOLDER ... -o OUT [--esports-data DIR]
+                                                       VALORANT pro games (the VCT Hackathon dataset's game
+                                                       files) into 3DHeat tables
 
 Exit status: 0 done, 1 a replay failed, 2 nothing to read (no replay found, not a
 League of Legends or VALORANT replay).
@@ -135,6 +138,52 @@ def cmd_convert(args) -> int:
     return 0 if done else 2
 
 
+def cmd_vct(args) -> int:
+    try:
+        from . import vct
+    except ImportError as e:  # pyarrow and numpy are the vct extra's
+        say(f"vct needs pyarrow and numpy ({e}): python -m pip install \"heat3d-ext-riot[vct]\" (or pyarrow numpy)")
+        return 2
+
+    try:
+        esports = vct.Esports(args.esports_data) if args.esports_data else None
+    except (OSError, ValueError) as e:
+        say(f"esports data: {e}")
+        return 2
+    files = vct.inputs(args.game)
+    if not files:
+        say(f"no game file (.json, .json.gz) found in {', '.join(args.game)}")
+        return 2
+    out = Path(args.out)
+    failed = unread = done = 0
+    for path in files:
+        stem = vct.file_stem(path).replace(":", "_")
+        if args.skip_existing and (out / f"{stem}.match.json").is_file():
+            continue
+        try:
+            written, doc = vct.convert(path, out, esports)
+        except vct.FormatError as e:
+            say(f"{path}: not a game file of the VCT dataset this reader understands ({e})")
+            unread += 1
+            continue
+        except Exception as e:  # noqa: BLE001 - one bad file does not stop the next
+            say(f"{path}: {type(e).__name__}: {e}")
+            failed += 1
+            continue
+        if doc.get("incomplete"):
+            say(f"{path}: cut short ({doc['selfCheck']['incomplete']['reason']}); converted as far as it goes")
+        if args.progress_json:
+            print(json.dumps({"input": str(path), "files": [str(f) for f in written], "map": doc.get("map"),
+                              "teams": doc.get("teams"), "incomplete": bool(doc.get("incomplete"))}), flush=True)
+        else:
+            for f in written:
+                print(f)
+        done += 1
+    if failed or (unread and done):
+        return 1
+    return 0 if done or args.skip_existing else 2
+
+
 def main(argv: list[str] | None = None) -> int:
     try:
         from . import update
@@ -161,6 +210,17 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(run=cmd_convert)
 
     sub.add_parser("catalog", help="the installed games' agents, abilities and champions (catalog --help)")
+
+    p = sub.add_parser("vct", help="VALORANT pro games (the game files of Riot's VCT Hackathon dataset) into "
+                       "3DHeat tables: <game>.parquet, <game>.match.json and side tables")
+    p.add_argument("game", nargs="+", help="a game file (val_<id>.json.gz or .json), or a folder of them")
+    p.add_argument("-o", "--out", required=True, help="the folder to write to")
+    p.add_argument("--esports-data", action="append", metavar="DIR",
+                   help="the dataset's esports-data folder (leagues, tournaments, teams, players, mapping_data): "
+                   "adds the event, tournament, team and player names; may be given more than once")
+    p.add_argument("--skip-existing", action="store_true", help="leave out games whose <game>.match.json is already in OUT")
+    p.add_argument("--progress-json", action="store_true", help="one JSON line per game instead of the file names")
+    p.set_defaults(run=cmd_vct)
 
     args = ap.parse_args(argv)
     return args.run(args)

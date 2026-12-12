@@ -28,6 +28,11 @@ being used to cheat. This tool:
   decryption and no code taken from the games;
 - names the protected parts by their place in the file and leaves them unread.
 
+`vct` reads the game files of Riot's public VCT Hackathon dataset that you give
+it: plain JSON the server wrote for each pro game, nothing protected. To label
+its tables it carries the names and ids of VALORANT's agents, abilities, weapons
+and maps; no game file, art or other asset.
+
 A key the file itself stores in the open (a ROFL1 replay's chunk key) is
 copied into the reading as it is stored, as part of the header; nothing is
 decrypted with it.
@@ -54,7 +59,8 @@ we respond quickly and remove anything on request.
 ## Licence and sources
 
 MIT ([`LICENSE`](https://github.com/Holdi601/3DHeat-Ext-Riot/blob/main/LICENSE)).
-Needs only Python's standard library; the tests need pytest (MIT). Written for
+Needs only Python's standard library; `vct` also needs pyarrow (Apache-2.0)
+and NumPy (BSD-3-Clause); the tests need pytest (MIT). Written for
 this project, first as part of the 3DHeat Watcher. The file layouts were taken
 as facts from roflxd.cs (MIT), vrfkit (Apache-2.0) and ValorantReplayParser
 (MIT), and from a Riot engineer's description of ROFL2 (ReplayBook issue 299);

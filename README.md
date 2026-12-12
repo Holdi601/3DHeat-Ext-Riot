@@ -14,6 +14,12 @@ and kill of a VALORANT game - as plain tables, for your own statistics or the
 `out/EUW1-7123456789.rofl.json` (everything read) and
 `out/EUW1-7123456789.rofl.players.csv` (the box score, a row per player).
 
+**VALORANT pro games:** `heat3d-riot-replays vct` turns the game files of
+Riot's public VCT Hackathon dataset (one file per map of a pro match) into
+3DHeat tables: every player's position several times a second, and every
+kill, damage, ability, buy, spike and round, ready to draw on the map
+([Pro games: vct](https://holdi601.github.io/3DHeat-Ext-Riot/vct.html)).
+
 **Documentation:** [holdi601.github.io/3DHeat-Ext-Riot](https://holdi601.github.io/3DHeat-Ext-Riot/),
 a page per command with step-by-step use and example output. Part of
 [3DHeat](https://github.com/Holdi601/3DHeat) ([documentation](https://holdi601.github.io/3DHeat/)).
@@ -105,6 +111,7 @@ heat3d-riot-replays list          # where both games save replays, and the ones 
 |---|---|---|
 | `list` | where League of Legends (`Documents\League of Legends\Replays`) and VALORANT (`%LOCALAPPDATA%\VALORANT\Saved\Demos`) save replays, and the replays there | [list](https://holdi601.github.io/3DHeat-Ext-Riot/list.html) |
 | `convert [REPLAY or FOLDER ...] -o OUT` | each replay's open parts into `OUT`; without a replay, every one in both games' folders | [convert](https://holdi601.github.io/3DHeat-Ext-Riot/convert.html) |
+| `vct GAME or FOLDER ... -o OUT [--esports-data DIR]` | VALORANT pro games, the game files of Riot's public VCT Hackathon dataset (`val_<id>.json.gz`), into 3DHeat tables: `<game>.parquet` (positions and events), `<game>.match.json` (map, teams, players, rounds, kills), and `<game>.events`, `.units`, `.props.parquet` (everything else the file holds). Needs `pip install "heat3d-ext-riot[vct] @ <this repository's zip>"` | [vct](https://holdi601.github.io/3DHeat-Ext-Riot/vct.html) |
 | `catalog [--game lol\|valorant] [-o LEVELS] [--oodle DLL]` | the installed games' catalogues, read from their files on disk (never while a game runs): VALORANT's agents and abilities (from its English text archive; Oodle from software you have installed, `HEAT3D_OODLE`), League's champions (their archives' names); `LEVELS/<game>/catalog.json` | [Command reference](https://holdi601.github.io/3DHeat-Ext-Riot/cli-reference.html) |
 
 ```bash

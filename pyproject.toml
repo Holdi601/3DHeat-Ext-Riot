@@ -4,15 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "heat3d-ext-riot"
-version = "0.4.0"
-description = "What League of Legends (.rofl) and VALORANT (.vrf) replays carry in the open, for 3DHeat: box scores, header facts, event timelines; nothing encrypted or obfuscated is read"
+version = "0.5.0"
+description = "What League of Legends (.rofl) and VALORANT (.vrf) replays carry in the open, for 3DHeat: box scores, header facts, event timelines; nothing encrypted or obfuscated is read. And VALORANT pro games from the VCT Hackathon dataset's game files into 3DHeat tables"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
 dependencies = []
 
 [project.optional-dependencies]
-test = ["pytest>=8.0"]
+# `vct`: VALORANT pro games into 3DHeat tables (Parquet).
+vct = ["pyarrow>=14", "numpy>=1.24"]
+test = ["pytest>=8.0", "pyarrow>=14", "numpy>=1.24"]
 
 [project.scripts]
 heat3d-riot-replays = "heat3d_ext_riot.cli:main"

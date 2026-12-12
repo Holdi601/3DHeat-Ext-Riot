@@ -20,7 +20,11 @@ which runs this tool on every replay you save.
 **Example:** `heat3d-riot-replays convert EUW1-7123456789.rofl -o out` ->
 `out/EUW1-7123456789.rofl.json` and `out/EUW1-7123456789.rofl.players.csv`.
 
-**What it does not do:** read positions or the game itself. That part of a
+**VALORANT pro games:** `heat3d-riot-replays vct` turns the game files of
+Riot's public VCT Hackathon dataset into 3DHeat tables, positions included
+([Pro games: vct](vct.md)).
+
+**What it does not do:** read positions or the game itself from a replay. That part of a
 replay is encrypted; this tool breaks no encryption and undoes no obfuscation
 ([Terms](terms.md)).
 
@@ -71,6 +75,7 @@ update itself (`python -m heat3d_ext_riot.update` does the same).
 | [Before you start](before-you-start.md) | Python, a terminal, a first run |
 | [Finding replays: list](list.md) | where both games save replays, saving one, what `list` prints |
 | [Reading: convert](convert.md) | what is read of each file, what comes out, what is not read |
+| [Pro games: vct](vct.md) | VALORANT pro games from the VCT Hackathon dataset's game files, as 3DHeat tables |
 | [Terms and licence](terms.md) | what is read and what never is, the Riot API key, the licence |
 | [Command reference](cli-reference.md) | every option and field, generated from the code |
 | [Maintaining these docs](maintaining.md) | the release checklist |
