@@ -79,6 +79,19 @@ SLOTS = {"ABILITY_1": "Q", "ABILITY_2": "E", "GRENADE_ABILITY": "C", "ULTIMATE":
 #: The spike's id (an inventory item in slot LEVEL).
 SPIKE = "0afb2636-4093-c63b-4ef1-1e97966e2a3e"
 
+#: The agents' working names (valorant-api's `developerName`, and the names of their text tables where those
+#: differ), lower-cased -> their names. A hazard names its agent this way (`DmgType_Hunter_X_Laser_C`: Sova's ultimate).
+CODENAMES = {
+    "rift": "Astra", "breach": "Breach", "sarge": "Brimstone", "deadeye": "Chamber", "smonk": "Clove",
+    "gumshoe": "Cypher", "cable": "Deadlock", "bountyhunter": "Fade", "aggrobot": "Gekko", "mage": "Harbor",
+    "sandbox": "Harbor", "sequoia": "Iso", "wushu": "Jett", "grenadier": "KAY/O", "killjoy": "Killjoy", "iris": "Miks",
+    "sprinter": "Neon", "wraith": "Omen", "phoenix": "Phoenix", "clay": "Raze", "vampire": "Reyna", "thorne": "Sage",
+    "guide": "Skye", "hunter": "Sova", "cashew": "Tejo", "pine": "Veto", "pandemic": "Viper", "nox": "Vyse",
+    "terra": "Waylay", "umbra": "Waylay", "stealth": "Yoru",
+}  # fmt: skip
+#: Hazards that are no agent's (the middle of `DmgType_<...>_C`) -> what players call them.
+HAZARDS = {"ObjectiveBombPlantExplosion": "Spike", "FallDamage": "Fall"}
+
 #: Every field the reader decodes, by event kind, as paths from the event's body (`[]`: each item of a
 #: list). A field outside these is counted in the self-check (`selfCheck.unknownFields`) and its event
 #: kept whole in the events table, so a newer file's additions are never dropped unseen.

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.1
+
+- `vct`: a death of one's own (the spike going off, a fall, one's own ability; the file names the victim as the
+  killer) is no longer also a `kill` row of the victim: the kill rows now match the game's scoreboard. Its kill in
+  the match document says `"suicide": true`.
+- `vct`: hazards carry the names players know (`Spike`, `Fall`, the agent's ability such as `Hunter's Fury`)
+  instead of the file's damage type names (`DmgType_ObjectiveBombPlantExplosion_C`).
+- `vct`: while the game clock stands the server repeats its last sample in between (same moment, place and
+  view, several times over); a repeat is kept once and counted in `selfCheck.samplesRepeated`.
+
 ## 0.5.0
 
 - `vct`: VALORANT pro games into 3DHeat tables, from the game files of Riot's public VCT Hackathon

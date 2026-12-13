@@ -104,7 +104,16 @@ An event is placed where it happened: a kill where the killer stood, a death
 where the victim was last seen, damage where it was dealt from, an ability
 where it was used, the spike where it was planted. The place is worked out
 from the player's places just before and after (`placed` says how); the
-spike's plant place is in the file itself (`exact`).
+spike's plant place is in the file itself (`exact`). A death of one's own
+(the spike going off, a fall, one's own ability: the file names the victim as
+the killer) is a `death` row and no `kill` row, as the game's scoreboard
+counts it; its kill in the match document says `"suicide": true`. Hazards
+carry the names players know (`Spike`, `Fall`, the agent's ability such as
+`Hunter's Fury`), not the file's damage type names.
+
+While the game clock stands (the game starting, a round ending) the server
+repeats its last place in between, same moment, place and view. A repeat is
+one row, not several; `selfCheck.samplesRepeated` counts the ones left out.
 
 ### Places and directions
 

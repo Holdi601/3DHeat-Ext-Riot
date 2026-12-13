@@ -72,7 +72,7 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
 from . import __version__
-from .vct_schema import AGENTS, ITEMS, KNOWN, MAPS, SLOTS, SPIKE
+from .vct_schema import AGENTS, CODENAMES, HAZARDS, ITEMS, KNOWN, MAPS, SLOTS, SPIKE
 
 FORMAT = "heat3d-valorant-match"
 KIND = "valorant-vct"
@@ -543,6 +543,9 @@ class Game:
         self.unknown: dict[str, dict[str, int]] = {}
         self.merged = 0
         self.merge_gap_max = 0.0
+        # The last sample in between kept per player, and how many were the same sample again (see `_player`).
+        self.last_series: dict[int, tuple] = {}
+        self.repeated = 0
         self.observer_names: dict[int, str] = {}
         self.last_time = 0.0
         self.events = 0
@@ -820,6 +823,15 @@ class Game:
             sx, sy, sz = _xyz(s.get("position"))
             if ts is None or sx is None or sy is None:
                 continue
+            vx, vy, vz = _xyz(s.get("velocity"))
+            dx, dy, dz = _xyz(s.get("viewVector"))
+            # While the game clock stands (a round ending, the game starting) the server repeats its last sample in
+            # between, same moment, place and view: kept once, as a sample is a moment, not a weight.
+            key = (ts, sx, sy, sz, vx, vy, vz, dx, dy, dz)
+            if self.last_series.get(pid) == key:
+                self.repeated += 1
+                continue
+            self.last_series[pid] = key
             if held is not None:
                 if abs(ts - held["time"]) <= SAME_MOMENT:
                     self.merged += 1
@@ -829,8 +841,6 @@ class Game:
                 elif ts > held["time"]:
                     self.samples.add(held)
                     held = None
-            vx, vy, vz = _xyz(s.get("velocity"))
-            dx, dy, dz = _xyz(s.get("viewVector"))
             self.samples.add({"time": ts, "timeWithPauses": _seconds(_v(s, "timestamp", "includedPauses")),
                               "source": "timeseries", "playerId": pid, "x": sx, "y": sy, "z": sz, "vx": vx, "vy": vy,
                               "vz": vz, "dirX": dx, "dirY": dy, "dirZ": dz, "aliveMask": self.alive_mask, "state": before})
@@ -1013,7 +1023,7 @@ class Game:
                 return agent[2][list(SLOTS).index(slot)]
             return name or (f"{agent[0]} {slot}" if agent else slot)
         if kind == "hazard":
-            return name
+            return hazard_name(name)
         if name:
             return name
         if not guid:
@@ -1046,7 +1056,8 @@ class Game:
             if kind == "playerDied":
                 hit = self.kill_info.get(i, (None, None))
                 head = None if hit[0] is None else int(hit[0] == "HEAD")
-                add("kill", pid, self.where(pid, t), other, None, item, item, head)
+                if pid != other:  # a death of one's own (the spike, a fall, one's own ability) is nobody's kill
+                    add("kill", pid, self.where(pid, t), other, None, item, item, head)
                 add("death", other, self.where(other, t, before=True), pid, None, item, item, head)
             elif kind == "damageEvent":
                 add("damage", pid, self.where(pid, t), other, ev["value"][i], ev["detail"][i], item)
@@ -1383,6 +1394,7 @@ class Game:
                           "headshot": None if hs[0] is None else hs[0] == "HEAD",
                           "assistants": [self.player_name(int(a)) for a in (self.ev["assistantIds"][i] or "").split("|")
                                          if a.lstrip("-").isdigit()],
+                          **({"suicide": True} if isinstance(killer, int) and killer == victim else {}),
                           "x": None if not at else round(at[0], 1), "y": None if not at else round(at[1], 1)})
         players = []
         for pid in sorted(self.players):
@@ -1463,12 +1475,45 @@ class Game:
             "events": self.events,
             # A snapshot's own sample and the first sample in between of the next one are the same moment: kept once.
             "samplesMerged": self.merged, "samplesMergedMaxDistance": round(self.merge_gap_max, 2),
+            # The same sample in between again (the clock standing): kept once.
+            "samplesRepeated": self.repeated,
         }
         if self.unknown:
             out["unknownFields"] = {k: dict(sorted(v.items())[:200]) for k, v in sorted(self.unknown.items())}
         if self.truncated:
             out["incomplete"] = self.truncated
         return out
+
+
+def hazard_name(name: Any) -> str | None:
+    """
+    A hazard's name as players know it. The files name hazards by damage type: `DmgType_ObjectiveBombPlantExplosion_C`
+    is the spike, `DmgType_Hunter_X_Laser_C` Sova's ultimate (agent by working name, then the key or the ability's
+    name), `DmgType_Killjoy_4_Bees_C` -> "Killjoy Bees". A name of another shape is kept as it is.
+    """
+    if not isinstance(name, str) or not name:
+        return None
+    m = re.fullmatch(r"DmgType_(.+?)(?:_C)?", name)
+    if not m:
+        return name
+    core = m.group(1)
+    if core in HAZARDS:
+        return HAZARDS[core]
+    first, *rest = core.split("_")
+    agent = CODENAMES.get(first.lower())
+    if agent is None:
+        return core
+    abilities = next((a[2] for a in AGENTS.values() if a[0] == agent), ())
+    keys = list(SLOTS.values())
+    if rest and rest[0] in keys and len(abilities) == len(keys):
+        return abilities[keys.index(rest[0])]
+    squash = lambda s: re.sub(r"[^a-z0-9]", "", s.lower())  # noqa: E731
+    for part in rest:
+        for ability in abilities:
+            if squash(part) == squash(ability):
+                return ability
+    words = [p for p in rest if not p.isdigit()]
+    return " ".join([agent, *words])
 
 
 def stem_of(game: Game) -> str:

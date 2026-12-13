@@ -333,3 +333,68 @@ def test_two_killing_blows(tmp_path):
     events.insert(i + 1, twin)
     _f, doc = convert(tmp_path, events)
     assert doc["kills"][0]["headshot"] is True
+
+
+def _at(events, kind, t, body):
+    """A copy of the first `kind` event's metadata, at `t` seconds, carrying `body` as a `playerDied` etc."""
+    i = next(i for i, e in enumerate(events) if kind in e)
+    e = json.loads(json.dumps(events[i]))
+    del e[kind]
+    e["metadata"]["eventTime"] = {"includedPauses": f"{t + 1.0:.3f}s", "omittingPauses": f"{t:.3f}s"}
+    return i, e
+
+
+def test_repeated_samples_kept_once(tmp_path):
+    """While the clock stands the server repeats its last sample in between: one row, counted in the self-check.
+    A sample of the same moment at another place is no repeat and stays."""
+    events = fake.game("2024")
+    snap = next(e for e in events if "snapshot" in e and e["snapshot"]["players"])
+    series = snap["snapshot"]["players"][0]["timeseries"]
+    again = json.loads(json.dumps(series[-1]))
+    moved = json.loads(json.dumps(series[-1]))
+    moved["position"]["x"] += 50.0
+    series.extend([again, json.loads(json.dumps(again)), json.loads(json.dumps(again)), moved])
+    files, doc = convert(tmp_path, events)
+    pos = table(files).filter(pc.equal(table(files)["event"], "position"))
+    assert pos.num_rows == 338 + 1
+    assert doc["selfCheck"]["samplesRepeated"] == 3
+    (tmp_path / "plain").mkdir()
+    _f, plain = convert(tmp_path / "plain", fake.game("2024"))
+    assert plain["selfCheck"]["samplesRepeated"] == 0
+
+
+def test_own_death_is_no_kill(tmp_path):
+    """The spike kills a defender who stayed: the file names the victim as the killer. A death row, no kill row,
+    `suicide` on the match document's kill, and the hazard by the name players know."""
+    events = fake.game("2024")
+    i, e = _at(events, "roundDecided", 19.4, None)
+    e["playerDied"] = {"deceasedId": {"value": 4}, "killerId": {"value": 4}, "assistants": [],
+                       "hazard": {"fallback": {"guid": "", "displayName": "DmgType_ObjectiveBombPlantExplosion_C"},
+                                  "type": "SPIKE"}}
+    events.insert(i, e)
+    files, doc = convert(tmp_path, events)
+    t = table(files)
+    rows = [r for r in t.filter(pc.not_equal(t["event"], "position")).to_pylist() if r["event"] in ("kill", "death")]
+    assert [(r["event"], r["player"]) for r in rows] == [("kill", "AAA Alpha"), ("death", "BBB Charlie"),
+                                                         ("death", "BBB Delta")]
+    assert rows[-1]["weapon"] == "Spike"
+    own = doc["kills"][-1]
+    assert has(own, {"killer": "BBB Delta", "victim": "BBB Delta", "weapon": "Spike", "suicide": True, "round": 1})
+    assert "suicide" not in doc["kills"][0]
+    assert doc["rounds"][0]["kills"] == 2
+
+
+@pytest.mark.parametrize("raw, name", [
+    ("DmgType_ObjectiveBombPlantExplosion_C", "Spike"),
+    ("DmgType_FallDamage_C", "Fall"),
+    ("DmgType_Hunter_X_Laser_C", "Hunter's Fury"),
+    ("DmgType_Guide_Q_PossessableScout_C", "Trailblazer"),
+    ("DmgType_BountyHunter_Decay_Nightfall_C", "Nightfall"),
+    ("DmgType_Killjoy_4_Bees_C", "Killjoy Bees"),
+    ("DmgType_Pandemic_Decay_C", "Viper Decay"),
+    ("DmgType_FishingHook_C", "FishingHook"),
+    ("Something else", "Something else"),
+    ("", None),
+])
+def test_hazard_names(raw, name):
+    assert vct.hazard_name(raw) == name
