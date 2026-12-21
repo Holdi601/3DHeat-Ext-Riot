@@ -171,6 +171,13 @@ python -m pytest
 
 On made-up files only: no replay is part of this repository.
 
+## What the files are called
+
+Every match is named by what it is: `<Map>/<Map>_<Mode>_<Type>[_<Event>-<Year>][_<TeamA>-vs-<TeamB>]_[<date>-]<id>`, for example
+`Ascent/Ascent_Standard_Pro_TeamA-vs-TeamB_2024-08-02-val-0a1b.parquet`. Sorted by name, the matches that belong together
+stand together, so a group is picked and loaded in one go. `_` stands only between the fields; what a file does not say is
+`unknown-mode` or `unknown-type`, never a guess; event and teams are there only when the file names them.
+
 ## Licence
 
 MIT ([`LICENSE`](LICENSE)). What it uses and consulted: [`LICENSES.md`](LICENSES.md).

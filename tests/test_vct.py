@@ -305,9 +305,12 @@ def test_cli(tmp_path, capsys):
     out = tmp_path / "out"
     assert cli.main(["vct", str(games), "-o", str(out), "--esports-data", str(games)]) == 1  # notes.json: not a game
     printed = capsys.readouterr().out.split()
-    assert any(p.endswith(f"{STEM}.parquet") for p in printed)
-    assert (out / f"{STEM}.match.json").is_file()
-    assert json.loads((out / f"{STEM}.match.json").read_text(encoding="utf-8"))["teams"] == ["Team Aaa", "Team Bbb"]
+    name = STEM.replace("_", "-")  # `_` stands only between the fields of a match's name
+    assert any(p.endswith(f"{name}.parquet") for p in printed)
+    (doc,) = out.glob(f"Ascent/Ascent_*{name}.match.json")
+    told = json.loads(doc.read_text(encoding="utf-8"))
+    assert told["teams"] == ["Team Aaa", "Team Bbb"] and "Team-Aaa-vs-Team-Bbb" in doc.name
+    assert (doc.parent / told["tables"]["units"]["file"]).is_file()
 
     assert cli.main(["vct", str(games / f"{STEM}.json.gz"), "-o", str(out), "--skip-existing", "--progress-json"]) == 0
     assert capsys.readouterr().out == ""

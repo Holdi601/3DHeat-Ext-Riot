@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "heat3d-ext-riot"
-version = "0.5.1"
+version = "0.6.0"
 description = "What League of Legends (.rofl) and VALORANT (.vrf) replays carry in the open, for 3DHeat: box scores, header facts, event timelines; nothing encrypted or obfuscated is read. And VALORANT pro games from the VCT Hackathon dataset's game files into 3DHeat tables"
 readme = "README.md"
 license = { file = "LICENSE" }

@@ -78,7 +78,8 @@
           "heat3d-riot",
           "heat3d-riot-replays"
         ],
-        "output": "parquet"
+        "output": "parquet",
+        "currentFrom": "0.5.1"
       }
     },
     {
@@ -95,7 +96,8 @@
           "heat3d-riot",
           "heat3d-riot-replays"
         ],
-        "output": "parquet"
+        "output": "parquet",
+        "currentFrom": "0.5.1"
       }
     }
   ],

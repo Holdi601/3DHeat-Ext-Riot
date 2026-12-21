@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- Every match is named by what it is: `<Map>/<Map>_<Mode>_<Type>[_<Event>-<Year>][_<TeamA>-vs-<TeamB>]_[<date>-]<id>`, for example
+  `Ascent/Ascent_Standard_Pro_TeamA-vs-TeamB_2024-08-02-val-0a1b.parquet`. Sorted by name, the matches that belong together
+  stand together, so a group is picked and loaded in one go. `_` stands only between the fields; what a file does not say is
+  `unknown-mode` or `unknown-type`, never a guess; event and teams are there only when the file names them.
+- Matches converted by 0.5.1 stay up to date in the 3DHeat Library: they hold the same, only their names are older.
+
 ## 0.5.1
 
 - `vct`: a death of one's own (the spike going off, a fall, one's own ability; the file names the victim as the

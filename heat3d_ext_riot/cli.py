@@ -139,6 +139,8 @@ def cmd_convert(args) -> int:
 
 
 def cmd_vct(args) -> int:
+    from .match_name import held, is_held, settle
+
     try:
         from . import vct
     except ImportError as e:  # pyarrow and numpy are the vct extra's
@@ -155,13 +157,15 @@ def cmd_vct(args) -> int:
         say(f"no game file (.json, .json.gz) found in {', '.join(args.game)}")
         return 2
     out = Path(args.out)
+    have = held(out, "valorant") if args.skip_existing else set()
     failed = unread = done = 0
     for path in files:
         stem = vct.file_stem(path).replace(":", "_")
-        if args.skip_existing and (out / f"{stem}.match.json").is_file():
+        if is_held("valorant", stem, have):
             continue
         try:
             written, doc = vct.convert(path, out, esports)
+            written = settle(written[0], out, "valorant")
         except vct.FormatError as e:
             say(f"{path}: not a game file of the VCT dataset this reader understands ({e})")
             unread += 1
