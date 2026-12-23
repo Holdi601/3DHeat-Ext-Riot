@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- An extract that writes an empty or broken .glb (or any other empty file) is no longer recorded as
+  installed: the map fails with "<file>: empty or broken glTF, not installed", and the status shows such a
+  file already in the levels folder as `changed`, so the program offers to extract it again.
+
 ## 0.6.0
 
 - Every match is named by what it is: `<Map>/<Map>_<Mode>_<Type>[_<Event>-<Year>][_<TeamA>-vs-<TeamB>]_[<date>-]<id>`, for example
