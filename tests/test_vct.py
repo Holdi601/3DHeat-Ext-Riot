@@ -317,6 +317,7 @@ def test_cli(tmp_path, capsys):
     assert cli.main(["vct", str(games / f"{STEM}.json.gz"), "-o", str(out), "--progress-json"]) == 0
     line = json.loads(capsys.readouterr().out)
     assert line["map"] == "ascent" and len(line["files"]) == 5 and line["incomplete"] is False
+    assert line["check"]["game"] == "valorant" and line["check"]["verdict"] in ("good", "incomplete")
 
 
 def test_cli_nothing(tmp_path):

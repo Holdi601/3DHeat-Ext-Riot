@@ -142,7 +142,7 @@ def cmd_vct(args) -> int:
     from .match_name import held, is_held, settle
 
     try:
-        from . import vct
+        from . import heat3d_check, vct
     except ImportError as e:  # pyarrow and numpy are the vct extra's
         say(f"vct needs pyarrow and numpy ({e}): python -m pip install \"heat3d-ext-riot[vct]\" (or pyarrow numpy)")
         return 2
@@ -176,8 +176,10 @@ def cmd_vct(args) -> int:
             continue
         if doc.get("incomplete"):
             say(f"{path}: cut short ({doc['selfCheck']['incomplete']['reason']}); converted as far as it goes")
+        # With --progress-json stdout carries only the JSON lines: the verdict is in them, its own line goes to stderr.
+        verdict = heat3d_check.report(written[0], sys.stderr if args.progress_json else None)
         if args.progress_json:
-            print(json.dumps({"input": str(path), "files": [str(f) for f in written], "map": doc.get("map"),
+            print(json.dumps({"input": str(path), "check": verdict, "files": [str(f) for f in written], "map": doc.get("map"),
                               "teams": doc.get("teams"), "incomplete": bool(doc.get("incomplete"))}), flush=True)
         else:
             for f in written:

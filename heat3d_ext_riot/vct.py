@@ -71,7 +71,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
-from . import __version__
+from . import __version__, heat3d_check
 from .vct_schema import AGENTS, CODENAMES, HAZARDS, ITEMS, KNOWN, MAPS, SLOTS, SPIKE
 
 FORMAT = "heat3d-valorant-match"
@@ -1558,7 +1558,7 @@ def write(game: Game, doc: dict[str, Any], out: str | Path) -> list[Path]:
     files = [out / f"{stem}.parquet", out / f"{stem}.events.parquet", out / f"{stem}.units.parquet",
              out / f"{stem}.props.parquet", out / f"{stem}.match.json"]
     # One table at a time, each let go once written: a long game's positions run to millions of rows.
-    main = game.main_table()
+    main = heat3d_check.stamp(game.main_table(), doc, "valorant")
     pq.write_table(main, files[0], compression="snappy", row_group_size=256_000)
     doc["tables"]["positions"]["rows"] = main.num_rows
     del main
