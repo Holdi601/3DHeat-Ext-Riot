@@ -6,6 +6,8 @@ heat3d-riot-replays catalog [--game lol|valorant] [-o LEVELS] [--oodle DLL]
 heat3d-riot-replays vct GAME|FOLDER ... -o OUT [--esports-data DIR]
                                                        VALORANT pro games (the VCT Hackathon dataset's game
                                                        files) into 3DHeat tables
+heat3d-riot-replays lol TIMELINE|FOLDER ... -o OUT     League of Legends match data (match and timeline JSON)
+                                                       into 3DHeat tables
 
 Exit status: 0 done, 1 a replay failed, 2 nothing to read (no replay found, not a
 League of Legends or VALORANT replay).
@@ -190,6 +192,48 @@ def cmd_vct(args) -> int:
     return 0 if done or args.skip_existing else 2
 
 
+def cmd_lol(args) -> int:
+    from .match_name import held, is_held, settle
+
+    try:
+        from . import lol
+    except ImportError as e:  # pyarrow and numpy are the vct extra's
+        say(f"lol needs pyarrow and numpy ({e}): python -m pip install \"heat3d-ext-riot[vct]\" (or pyarrow numpy)")
+        return 2
+
+    files = lol.inputs(args.timeline)
+    if not files:
+        say(f"no timeline (.timeline.json, .timeline.json.gz) found in {', '.join(args.timeline)}")
+        return 2
+    out = Path(args.out)
+    have = held(out, "lol") if args.skip_existing else set()
+    failed = unread = done = 0
+    for path in files:
+        if is_held("lol", lol.file_stem(path), have):
+            continue
+        try:
+            written, doc = lol.convert(path, out)
+            written = settle(written[0], out, "lol", meta={"type": "Pro"} if args.pro else None)
+        except lol.FormatError as e:
+            say(f"{path}: not a League of Legends timeline this reader understands ({e})")
+            unread += 1
+            continue
+        except Exception as e:  # noqa: BLE001 - one bad file does not stop the next
+            say(f"{path}: {type(e).__name__}: {e}")
+            failed += 1
+            continue
+        if args.progress_json:
+            print(json.dumps({"input": str(path), "files": [str(f) for f in written], "map": doc.get("mapId"),
+                              "teams": doc.get("teams")}), flush=True)
+        else:
+            for f in written:
+                print(f)
+        done += 1
+    if failed or (unread and done):
+        return 1
+    return 0 if done or (args.skip_existing and not unread) else 2
+
+
 def main(argv: list[str] | None = None) -> int:
     try:
         from . import update
@@ -227,6 +271,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--skip-existing", action="store_true", help="leave out games whose <game>.match.json is already in OUT")
     p.add_argument("--progress-json", action="store_true", help="one JSON line per game instead of the file names")
     p.set_defaults(run=cmd_vct)
+
+    p = sub.add_parser("lol", help="League of Legends match data (the match and timeline JSON of Riot's API) into 3DHeat "
+                       "tables: places once a minute, kills, objectives; it holds no ability casts")
+    p.add_argument("timeline", nargs="+", help="a <game>.timeline.json[.gz], with <game>.data.json[.gz] beside it, or a "
+                   "folder of them")
+    p.add_argument("-o", "--out", required=True, help="the folder to write to")
+    p.add_argument("--pro", action="store_true", help="the games are pro games (named so, with their teams)")
+    p.add_argument("--skip-existing", action="store_true", help="leave out games already in OUT")
+    p.add_argument("--progress-json", action="store_true", help="one JSON line per game instead of the file names")
+    p.set_defaults(run=cmd_lol)
 
     args = ap.parse_args(argv)
     return args.run(args)

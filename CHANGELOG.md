@@ -7,6 +7,23 @@
   table's footer (`heat3d_check`), in the match document (`selfCheck.check`) and on one `HEAT3D_CHECK` line per file
   (https://github.com/Holdi601/3DHeat/blob/main/docs/converters.md#the-verdict).
   With `--progress-json` it is the line's `check`.
+- `vct`: an `ability` row's `text` is now the ability's id in the catalogue (`sova-1`), its `value` the key (1 Q, 2 E, 3 C,
+  4 X); its name is in the new column `abilityName`, the charges it took (before: `value`) in `charges`. Damage, kill and
+  death rows made with an ability name it in `abilityId` and `abilityName`.
+- `vct`: files of 2022 record no ability uses; they now get `ability` rows from the charges: an ability with fewer charges
+  than a second before, in the fighting and alive, was used. Such a row has `source` `charges` and `timeWithin` (the seconds
+  it lies in). Checked on five newer games, which do record the uses: 2,314 of 2,315 such rows were a use, and they were 94 % of
+  the uses in the fighting. Uses before the barriers drop are not found this way.
+- `vct`: Phoenix, Deadlock and Harbor had other abilities on their keys before the patches 9.10, 10.04 and 11.10; a
+  file's abilities are now named by its own version (before, Phoenix's Q and E, Deadlock's E and C and Harbor's Q, E and
+  C had the wrong names).
+- `vct`: the match document's `abilities` says how the uses are known and what the game files never hold.
+- `lol` (new): League of Legends match data (the match and timeline JSON of Riot's API) into 3DHeat tables: places once a
+  minute, kills and objectives where they happened, skill points, the death recap by ability, casts per key and game. The
+  data records no single cast, so there is no `ability` row.
+- `catalog --ddragon FILE` (new): League's abilities with cast range and cooldown per level, from Data Dragon's
+  `championFull.json` which you downloaded, into `lol/catalog.json`.
+- `tools/ability_coverage.py` (new): a table of every ability, how often converted matches use it and what is known of it.
 - An extract that writes an empty or broken .glb (or any other empty file) is no longer recorded as
   installed: the map fails with "<file>: empty or broken glTF, not installed", and the status shows such a
   file already in the levels folder as `changed`, so the program offers to extract it again.

@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs" / "cli-reference.md"
 COMMAND = "heat3d-riot-replays"
-VERBS = ["list", "convert", "catalog", "vct"]
+VERBS = ["list", "convert", "catalog", "vct", "lol"]
 
 
 def run(args):
@@ -28,7 +28,7 @@ def run(args):
 
 def outputs():
     sys.path.insert(0, str(ROOT))
-    from heat3d_ext_riot import cli, replays as r, vct
+    from heat3d_ext_riot import cli, lol, replays as r, vct
     events = ", ".join(f"`{k}` -> `{v}`" for k, v in r.EVENTS.items())
     chunks = ", ".join(f"{k} `{v}`" for k, v in r.VRF_CHUNKS.items())
     return ["### `<file>.json`", "", f"`format`: `{cli.FORMAT}`; then `tool`, `file`, `size`, `game` "
@@ -43,7 +43,12 @@ def outputs():
             f"`{vct.HINTS['kind']}`, axes `{json.dumps(vct.HINTS['axes'])}`.", "",
             "Read from each snapshot per player (`<game>.units.parquet`): " + ", ".join(f"`{c}`" for c in vct.UNIT) + ".", "",
             "Each item, ability and observer (`<game>.props.parquet`): " + ", ".join(f"`{c}`" for c in vct.PROP) + ".", "",
-            "Each event (`<game>.events.parquet`, besides names, round and place): " + ", ".join(f"`{c}`" for c in vct.EV) + ".", ""]
+            "Each event (`<game>.events.parquet`, besides names, round and place): " + ", ".join(f"`{c}`" for c in vct.EV) + ".", "",
+            "### `lol`", "", f"Per game: `<game>.parquet`, `<game>.match.json` (`format`: `{lol.FORMAT}`), `<game>.events.parquet`, "
+            f"`<game>.damage.parquet`. The table's hints: `kind` `{lol.HINTS['kind']}`.", "",
+            "The table: " + ", ".join(f"`{c}`" for c in lol.MAIN) + ".", "",
+            "Each event (`<game>.events.parquet`): " + ", ".join(f"`{c}`" for c in lol.EVENTS) + ".", "",
+            "The death recap (`<game>.damage.parquet`): " + ", ".join(f"`{c}`" for c in lol.DAMAGE) + ".", ""]
 
 
 def build():

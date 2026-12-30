@@ -1,8 +1,9 @@
 # The English pages' hashes; written by tools/docs_i18n.py hashes. Do not edit.
 before-you-start.md: "0f5251402183"
 convert.md: "2a11c2db4829"
-index.md: "57751aa8dc66"
+index.md: "4e87af706ff6"
 list.md: "0d13db1af26d"
+lol.md: "b581b9e72950"
 maintaining.md: "60ba5e33861f"
 terms.md: "85f0f557bfb7"
-vct.md: "5bb871678402"
+vct.md: "39cc169572b8"

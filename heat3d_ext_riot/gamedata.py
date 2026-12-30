@@ -303,6 +303,50 @@ def lol_catalog(game: Path, source: str = "") -> dict:
             "source": source, "items": items}
 
 
+#: Data Dragon writes this range where an ability has none of its own (a self cast, or the whole map): no number to draw.
+NO_RANGE = 25000
+
+
+def lol_abilities(champions: dict, catalog: dict | None = None, source: str = "") -> dict:
+    """
+    The champions' abilities from Data Dragon, the static data Riot publishes for third-party developers
+    (`cdn/<version>/data/en_US/championFull.json`, read from a file the user downloaded), added to a catalogue: id, name,
+    key, and the numbers the file states for each level, cast range and cooldown. It states no radius, width, cast time or
+    duration, so none is given.
+    """
+    if not isinstance(champions, dict) or not isinstance(champions.get("data"), dict):
+        raise ValueError("not Data Dragon's championFull.json")
+    version = str(champions.get("version") or "")
+    cat = dict(catalog) if catalog else {"format": "3dheat-catalog", "version": 1, "game": "lol", "gameBuild": version, "source": source}
+    items = {i["id"]: dict(i) for i in cat.get("items", []) if i.get("kind") != "ability"}
+    abilities = []
+    for cid, c in sorted(champions["data"].items()):
+        champion = items.setdefault(cid.lower(), {"id": cid.lower(), "kind": "champion", "name": cid, "aliases": [cid]})
+        if c.get("name") and c["name"] != cid:
+            champion["aliases"] = sorted({*champion.get("aliases", []), c["name"]})
+        champion["abilities"] = []
+        spells = c.get("spells")
+        if not isinstance(spells, list):
+            raise ValueError("no abilities in the file: take championFull.json, not champion.json")
+        for slot, s in [*zip(("q", "w", "e", "r"), spells), ("passive", c.get("passive") or {})]:
+            if not s.get("name"):
+                continue
+            numbers, keys = {}, {}
+            reach = [n for n in s.get("range") or [] if isinstance(n, (int, float))]
+            if reach and all(1 < n < NO_RANGE for n in reach):
+                numbers["castRange"], keys["castRange"] = reach, "spells[].range"
+            wait = [n for n in s.get("cooldown") or [] if isinstance(n, (int, float))]
+            if any(n > 0 for n in wait):
+                numbers["cooldown"], keys["cooldown"] = wait, "spells[].cooldown"
+            numbers = {k: v[0] if len(set(v)) == 1 else v for k, v in numbers.items()}
+            iid = f"{cid.lower()}-{slot}"
+            abilities.append({"id": iid, "kind": "ability", "name": s["name"], "owner": cid.lower(), "slot": slot,
+                              **({"aliases": [s["id"]]} if s.get("id") else {}),
+                              **({"numbers": numbers, "keys": keys} if numbers else {})})
+            champion["abilities"].append(iid)
+    return {**cat, "abilitiesFrom": f"Data Dragon {version}", "items": sorted(items.values(), key=lambda i: i["id"]) + abilities}
+
+
 def plural(kind: str) -> str:
     return kind[:-1] + "ies" if kind.endswith("y") else kind + "s"
 
@@ -339,9 +383,23 @@ def main(argv: list[str]) -> int:
                     "(or set HEAT3D_OODLE)")
     ap.add_argument("--lol", help="League of Legends' folder (default: Riot's install record)")
     ap.add_argument("--valorant", help="VALORANT's folder (default: Riot's install record)")
+    ap.add_argument("--ddragon", metavar="FILE", help="League of Legends: Data Dragon's championFull.json, which you "
+                    "downloaded: adds each champion's abilities with cast range and cooldown to <out>/lol/catalog.json "
+                    "(no install needed; nothing else is read)")
     args = ap.parse_args(argv)
     levels = Path(args.out or os.environ.get("HEAT3D_LEVELS") or ".")
     source = f"heat3d-riot-replays {__version__}"
+    if args.ddragon:
+        path = levels / "lol" / "catalog.json"
+        try:
+            have = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+            cat = lol_abilities(json.loads(Path(args.ddragon).read_text(encoding="utf-8")), have, source)
+        except (OSError, ValueError) as e:
+            print(f"lol: {e}", file=sys.stderr)
+            return 1
+        write(cat, path)
+        print(f"{path}: " + ", ".join(f"{len(v)} {plural(k)}" for k, v in sorted(item_ids(cat).items())))
+        return 0
     try:
         not_running()
     except RuntimeError as e:

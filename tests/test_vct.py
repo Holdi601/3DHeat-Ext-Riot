@@ -90,7 +90,7 @@ def test_event_rows_placed(tmp_path):
     assert death["player"] == "BBB Charlie" and death["alive"] == 0 and death["placed"] == "last sample"
     assert death["x"] == pytest.approx(fake.position(3, 13.0)[0])
     assert (ev["plant"]["x"], ev["plant"]["y"], ev["plant"]["placed"]) == (4321.0, 765.0, "exact")
-    assert ev["ability"]["text"] == "Shock Bolt"  # Sova's Q, named from the player's agent
+    assert ev["ability"]["abilityName"] == "Shock Bolt"  # Sova's Q, named from the player's agent
     assert kill["teamAlive"] == 2 and kill["enemyAlive"] == 2  # the snapshot before the kill
 
 

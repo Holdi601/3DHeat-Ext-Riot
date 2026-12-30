@@ -97,7 +97,8 @@ to), because the rest is already in the units and props tables.
 | `dirX`, `dirY`, `dirZ`, `yaw`, `pitch` | where the player looks: a direction, and as angles in degrees |
 | `health`, `armor`, `weapon`, `weaponSlot`, `ammo`, `ammoReserve`, `hasSpike`, `money`, `loadoutValue`, `kills`, `deaths`, `assists`, `score`, `roundScore`, `ability1`, `ability2`, `grenade`, `ultimate`, `ultimateMax` | the player's state at the latest snapshot (once a second) |
 | `alive`, `teamAlive`, `enemyAlive` | 0 on a death row; players alive on each side at the latest snapshot |
-| `other`, `otherId`, `otherAgent`, `value`, `text`, `headshot`, `placed` | an event's other player (the victim of a kill, the killer of a death), its number (damage, charges, price), its words (weapon, ability), a headshot, and how its place was found |
+| `abilityId`, `abilityName`, `charges`, `timeWithin` | an ability use, and damage, a kill or a death by an ability: which one (below) |
+| `other`, `otherId`, `otherAgent`, `value`, `text`, `headshot`, `placed` | an event's other player (the victim of a kill, the killer of a death), its number (damage, an ability's key), its words (weapon, ability id), a headshot, and how its place was found |
 | `won`, `matchWon`, `roundEndReason`, `mapSide`, `mapSideFrom` | who won the round and the match, how the round ended, the side of the map (defending 1, attacking 2), as in every 3DHeat converter |
 
 An event is placed where it happened: a kill where the killer stood, a death
@@ -114,6 +115,23 @@ carry the names players know (`Spike`, `Fall`, the agent's ability such as
 While the game clock stands (the game starting, a round ending) the server
 repeats its last place in between, same moment, place and view. A repeat is
 one row, not several; `selfCheck.samplesRepeated` counts the ones left out.
+
+### Abilities
+
+An `ability` row is one use: `text` and `abilityId` its id in the catalogue (`sova-1`), `abilityName` its name, `value` the key
+(1 Q, 2 E, 3 C, 4 X), `charges` the charges it took. It stands where **the player** stood.
+
+| Files | `source` | When |
+|---|---|---|
+| from 2023 | `event` | recorded, to the millisecond |
+| 2022 | `charges` | worked out: a charge was gone at the next snapshot, so the use lies in the `timeWithin` seconds (about one) before `time`. Only while the round is fought; a charge gone before that may have been sold |
+
+The game files do **not** hold: the point aimed at, who was hit (except by damage), where a smoke, wall, trap, bolt or drone
+stands and for how long, a use broken off, who was blinded, slowed or stunned, and shots that hit nobody. So there are no
+rows for them. `abilities` in the match document repeats this for programs.
+
+Three agents' keys changed with a patch (Phoenix 9.10, Deadlock 10.04, Harbor 11.10); an ability is named by the file's own
+game version.
 
 ### Places and directions
 

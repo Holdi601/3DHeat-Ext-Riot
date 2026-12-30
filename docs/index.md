@@ -76,6 +76,7 @@ update itself (`python -m heat3d_ext_riot.update` does the same).
 | [Finding replays: list](list.md) | where both games save replays, saving one, what `list` prints |
 | [Reading: convert](convert.md) | what is read of each file, what comes out, what is not read |
 | [Pro games: vct](vct.md) | VALORANT pro games from the VCT Hackathon dataset's game files, as 3DHeat tables |
+| [League match data: lol](lol.md) | League of Legends match and timeline JSON, as 3DHeat tables |
 | [Terms and licence](terms.md) | what is read and what never is, the Riot API key, the licence |
 | [Command reference](cli-reference.md) | every option and field, generated from the code |
 | [Maintaining these docs](maintaining.md) | the release checklist |

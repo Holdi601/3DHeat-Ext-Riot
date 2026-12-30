@@ -11,6 +11,7 @@ this file.
 | pyarrow (Apache Arrow) | Apache-2.0 | `vct`: writes the tables (the `vct` extra) |
 | NumPy | BSD-3-Clause | `vct`: works out the table's columns (the `vct` extra) |
 | valorant-api.com | community lists | consulted for facts only: the ids and names of VALORANT's agents, abilities, weapons and maps in `vct_schema.py` |
+| Data Dragon (Riot Games) | published by Riot for third-party developers | `catalog --ddragon` reads its `championFull.json`, which the user downloads; `lol_schema.py` holds the champions' numbers and names. No file of it is in this repository |
 | roflxd.cs | MIT | consulted for facts only: the layout of a `.rofl` file's open header, metadata and chunk table; no code copied |
 | vrfkit | Apache-2.0 | consulted for facts only: the container layout of a `.vrf` file; no code copied |
 | ValorantReplayParser | MIT | consulted for facts only: the same layout; no code copied |

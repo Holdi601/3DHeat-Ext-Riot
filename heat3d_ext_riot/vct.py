@@ -34,7 +34,8 @@ Written per game, named after `platformGameId` (`val:<id>` -> `val_<id>`):
   moment) with the state of the latest snapshot on each row, and the
   game's events as rows of their own (`event`) where they happened: a kill
   where the killer stood, a death where the victim was, damage where it was
-  dealt from, the spike where it was planted, an ability where it was used;
+  dealt from, the spike where it was planted, an ability where it was used
+  (`text` its id in the catalogue, `value` its key: 1 Q, 2 E, 3 C, 4 X);
 * `<game>.match.json` - the match: map, version, start, teams, players,
   rounds with winner, end reason and sides, kills, and the self-check;
 * `<game>.events.parquet` - every event but the snapshots, one row each,
@@ -72,7 +73,7 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
 from . import __version__, heat3d_check
-from .vct_schema import AGENTS, CODENAMES, HAZARDS, ITEMS, KNOWN, MAPS, SLOTS, SPIKE
+from .vct_schema import AGENTS, CODENAMES, HAZARDS, ITEMS, KNOWN, MAPS, SLOTS, SPIKE, ability_id, kit
 
 FORMAT = "heat3d-valorant-match"
 KIND = "valorant-vct"
@@ -107,7 +108,8 @@ HINTS = {
         "personId": "player", "teamId": "team", "sessionId": "life",
         "lookMode": "vector", "dirX": "dirX", "dirY": "dirY", "dirZ": "dirZ",
         "extra": ["event", "round", "roundTime", "side", "agent", "phase", "weapon", "health", "armor", "money",
-                  "alive", "teamAlive", "enemyAlive", "hasSpike", "other", "value", "text", "headshot", "won", "matchWon",
+                  "alive", "teamAlive", "enemyAlive", "hasSpike", "other", "value", "text", "headshot", "abilityId", "abilityName",
+                  "won", "matchWon",
                   "roundEndReason", "mapSide", "mapSideFrom", "match"],
     },
 }  # fmt: skip
@@ -554,6 +556,9 @@ class Game:
         self.players: dict[int, dict[str, Any]] = {}
         self.teams: dict[int, dict[str, Any]] = {}
         self.kill_info: dict[int, tuple[Any, Any]] = {}
+        # The ability charges at each player's latest snapshot, and each time one was gone at the next (`_charges`).
+        self.charges: dict[tuple[int, str], tuple[float, float, bool]] = {}
+        self.spent: list[dict[str, Any]] = []
 
     # ---- reading
 
@@ -809,6 +814,7 @@ class Game:
             u["x"], u["y"], u["z"] = _xyz(alive.get("position"))
             u["vx"], u["vy"], u["vz"] = _xyz(alive.get("velocity"))
             u["dirX"], u["dirY"], u["dirZ"] = _xyz(alive.get("viewVector"))
+        self._charges(pid, p, meta, alive is not None)
         series = [s for s in p.get("timeseries") or [] if isinstance(s, dict)]
         u["samples"] = len(series)
         row = self.units.add(u)
@@ -852,6 +858,23 @@ class Game:
                                  "playerId": pid, "aliveMask": self.alive_mask, "state": row,
                                  **{k: u.get(k) for k in ("x", "y", "z", "vx", "vy", "vz", "dirX", "dirY", "dirZ")}}
 
+    def _charges(self, pid: int, p: dict[str, Any], meta: dict[str, Any], alive: bool) -> None:
+        """
+        Note each ability with fewer charges than at the snapshot before, the player alive at both: used in between, if both
+        lie within one round's fighting (`_uses`). Files without `abilityUsed` (2022) get their ability rows from this.
+        """
+        for a in p.get("abilities") or []:
+            slot = _v(a, "ability", "fallback", "inventorySlot", "slot") if isinstance(a, dict) else None
+            base = _num(a.get("baseCharges")) if slot in SLOTS else None
+            if base is None:
+                continue
+            n = base + (_num(a.get("temporaryCharges")) or 0)
+            before = self.charges.get((pid, slot))
+            self.charges[(pid, slot)] = (meta["time"], n, alive)
+            if before and n < before[1] and before[2] and alive:
+                self.spent.append({"time": meta["time"], "timeWithPauses": meta["timeWithPauses"], "playerId": pid, "slot": slot,
+                                   "charges": before[1] - n, "within": meta["time"] - before[0]})
+
     # ---- laying out
 
     def finish(self, esports: Esports | None = None, file_name: str = "") -> dict[str, Any]:
@@ -863,6 +886,7 @@ class Game:
         self.sample_table = self.samples.table()
         self._roster()
         self._rounds()
+        self._uses()
         self._tracks()
         self._kills()
         return self.document(file_name)
@@ -949,6 +973,15 @@ class Game:
         # A new life at each spawn (a revive too) and each round start: a track never runs from a death to a spawn.
         self.lives = {pid: np.array(sorted(self.spawns.get(pid, []) + self.start_times)) for pid in self.players}
 
+    def _uses(self) -> None:
+        """Of the charges gone (`_charges`), those that were uses: from the barriers' drop to the round's decision, in one
+        round. Before it a charge can also go by selling it, and between rounds the next round's charges are dealt."""
+        def fight(t: float) -> int | None:
+            i = bisect.bisect_right(self.phase_times, t + 1e-6) - 1
+            return i if i >= 0 and self.phase_names[i] == "IN_ROUND" else None
+
+        self.spent = [s for s in self.spent if (now := fight(s["time"])) is not None and fight(s["time"] - s["within"]) == now]
+
     def _round_at(self, t: float) -> int:
         i = bisect.bisect_right(self.start_times, t + 1e-6) - 1
         return self.start_rounds[i] if i >= 0 else 0
@@ -1020,15 +1053,26 @@ class Game:
             if agent is None and isinstance(pid, int):
                 agent = AGENTS.get(self.players.get(pid, {}).get("agentId") or "")
             if agent and slot in SLOTS:
-                return agent[2][list(SLOTS).index(slot)]
+                return kit(agent[0], self.version())[list(SLOTS).index(slot)]
             return name or (f"{agent[0]} {slot}" if agent else slot)
         if kind == "hazard":
-            return hazard_name(name)
+            return hazard_name(name, self.version())
         if name:
             return name
         if not guid:
             return None
         return self.item_names.get(guid) or ITEMS.get(guid) or ("Spike" if guid == SPIKE else guid)
+
+    def version(self) -> str | None:
+        return self.versions[0] if self.versions else None
+
+    def item_ability(self, kind: Any, name: Any, guid: Any, pid: Any = None) -> tuple[str | None, str | None]:
+        """(catalogue id, name) of the ability a hit was made with, from its name as `item_name` gives it; else nothing."""
+        if kind not in ("ability", "hazard") or not name:
+            return None, None
+        agent = (AGENTS.get(guid or "") or (None,))[0] or (self.players.get(pid, {}).get("agent") if isinstance(pid, int) else None)
+        aid = ability_id(agent, name)
+        return (aid, name) if aid else (None, None)
 
     def player_name(self, pid: Any) -> str | None:
         return self.players.get(pid, {}).get("name") if isinstance(pid, int) else None
@@ -1046,12 +1090,15 @@ class Game:
             r = self._round_at(t)
             item = self.item_name(ev["itemKind"][i], ev["item"][i], ev["itemGuid"][i], ev["slot"][i], pid)
 
+            aid, aname = self.item_ability(ev["itemKind"][i], item, ev["itemGuid"][i], pid)
+
             def add(event: str, who: Any, at: tuple | None, other_id: Any = None, value: Any = None, text: Any = None,
-                    weapon: Any = None, headshot: Any = None) -> None:
+                    weapon: Any = None, headshot: Any = None, **more: Any) -> None:
                 if at is not None and isinstance(who, int):
                     out.append({"time": t, "timeWithPauses": ev["timeWithPauses"][i], "event": event, "source": "event",
                                 "playerId": who, "x": at[0], "y": at[1], "z": at[2], "placed": at[3],
-                                "otherId": other_id, "value": value, "text": text, "weapon": weapon, "headshot": headshot})
+                                "otherId": other_id, "value": value, "text": text, "weapon": weapon, "headshot": headshot,
+                                "abilityId": aid, "abilityName": aname, **more})
 
             if kind == "playerDied":
                 hit = self.kill_info.get(i, (None, None))
@@ -1062,7 +1109,9 @@ class Game:
             elif kind == "damageEvent":
                 add("damage", pid, self.where(pid, t), other, ev["value"][i], ev["detail"][i], item)
             elif kind == "abilityUsed":
-                add("ability", pid, self.where(pid, t), None, ev["value"][i], item)
+                slot = ev["slot"][i]
+                add("ability", pid, self.where(pid, t), None, list(SLOTS).index(slot) + 1 if slot in SLOTS else None, aid or item,
+                    charges=ev["value"][i])
             elif kind == "spikePlantCompleted":
                 x, y, z = ev["x"][i], ev["y"][i], ev["z"][i]
                 at = (x, y, z or 0.0, "exact") if x is not None and y is not None else self.where(pid, t)
@@ -1088,7 +1137,25 @@ class Game:
                 add("downed", pid, self.where(pid, t), other, None, item, item)
             elif kind == "playerRecovered":
                 add("recovered", pid, self.where(pid, t), other)
+        if self.ability_source() == "charges":
+            for s in self.spent:
+                pid = s["playerId"]
+                at = self.where(pid, s["time"])
+                name = self.item_name("ability", None, None, s["slot"], pid)
+                if at is not None:
+                    aid = ability_id(self.players.get(pid, {}).get("agent"), name)
+                    out.append({"time": s["time"], "timeWithPauses": s["timeWithPauses"], "event": "ability", "source": "charges",
+                                "playerId": pid, "x": at[0], "y": at[1], "z": at[2], "placed": at[3],
+                                "value": list(SLOTS).index(s["slot"]) + 1, "text": aid or name, "abilityId": aid,
+                                "abilityName": name, "charges": s["charges"], "timeWithin": s["within"]})
         return out
+
+    def ability_source(self) -> str | None:
+        """How the ability rows are known: `recorded` (the server said so), `charges` (a charge was gone at the next
+        snapshot; files of 2022), None (neither)."""
+        if "abilityUsed" in self.types:
+            return "recorded"
+        return "charges" if self.spent else None
 
     def _by_player(self, pid: np.ndarray, key: str) -> np.ndarray:
         """An index per row into the sorted list of the players' `key` values (-1: none), and that list."""
@@ -1167,7 +1234,7 @@ class Game:
         n_s = samples.num_rows
         rows = self.event_rows()
         extra = {"event": "str", "otherId": "i16", "value": "f32", "text": "str", "headshot": "i8", "placed": "str",
-                 "eventWeapon": "str"}
+                 "abilityId": "str", "abilityName": "str", "charges": "f32", "timeWithin": "f32", "eventWeapon": "str"}
         for c, kind in extra.items():
             fill = pa.array(["position"] * n_s, type=pa.string()) if c == "event" else pa.nulls(n_s, type=TYPES[kind])
             samples = samples.append_column(c, fill)
@@ -1236,7 +1303,8 @@ class Game:
             "teamAlive": pa.array(np.clip(team_alive, 0, None), type=pa.int8(), mask=team_alive < 0),
             "enemyAlive": pa.array(np.clip(enemy_alive, 0, None), type=pa.int8(), mask=enemy_alive < 0),
             "other": _dict(oidx, onames), "otherId": table.column("otherId"), "otherAgent": _dict(aidx, anames),
-            **{c: table.column(c) for c in ("value", "text", "headshot", "placed")},
+            **{c: table.column(c) for c in ("value", "text", "headshot", "placed", "abilityId", "abilityName", "charges",
+                                                "timeWithin")},
             **{c: derived[c] for c in ("won", "matchWon", "roundEndReason", "mapSide", "mapSideFrom")},
         }
         del table, derived, state_cols
@@ -1446,7 +1514,7 @@ class Game:
                           "barriers dropping (negative in the buy phase)",
                 "sides": "side and mapSide per round: defending 1, attacking 2 (declared by the game)",
                 "places": "a kill where the killer stood, a death where the victim was last seen, damage where it was "
-                          "dealt from, an ability where it was used, the spike where it was planted; between the "
+                          "dealt from, an ability where its user stood, the spike where it was planted; between the "
                           "player's samples around the moment (placed)",
                 "state": "health, armour, money, weapon and charges on a sample are from the latest snapshot at or "
                          "before it (snapshots come once a second)",
@@ -1460,6 +1528,14 @@ class Game:
             if es.get("league"):
                 doc["league"] = es["league"].get("name")
             doc["series"] = es.get("matchId")
+        doc["abilities"] = {
+            "from": self.ability_source(),
+            "uses": counts.get("abilityUsed", 0) or len(self.spent),
+            "timeResolution": {"recorded": 0.001, "charges": 1.0}.get(self.ability_source() or ""),
+            # What the game files never say; a viewer shows an ability at the player who used it, without an area.
+            "notRecorded": ["aimed point", "target", "where a smoke, wall, trap, bolt or drone stands and how long",
+                            "cast begun or broken off", "who was blinded, slowed, stunned, revealed or healed", "shots that hit nobody"],
+        }
         doc["selfCheck"] = self.self_check()
         return doc
 
@@ -1485,7 +1561,7 @@ class Game:
         return out
 
 
-def hazard_name(name: Any) -> str | None:
+def hazard_name(name: Any, version: Any = None) -> str | None:
     """
     A hazard's name as players know it. The files name hazards by damage type: `DmgType_ObjectiveBombPlantExplosion_C`
     is the spike, `DmgType_Hunter_X_Laser_C` Sova's ultimate (agent by working name, then the key or the ability's
@@ -1503,7 +1579,7 @@ def hazard_name(name: Any) -> str | None:
     agent = CODENAMES.get(first.lower())
     if agent is None:
         return core
-    abilities = next((a[2] for a in AGENTS.values() if a[0] == agent), ())
+    abilities = kit(agent, version)
     keys = list(SLOTS.values())
     if rest and rest[0] in keys and len(abilities) == len(keys):
         return abilities[keys.index(rest[0])]

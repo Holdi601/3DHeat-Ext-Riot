@@ -4,6 +4,10 @@ maps, and every field of the game files it decodes. Names and ids only, checked 
 lists the community keeps (valorant-api.com); no game file, art or other asset.
 """
 
+from __future__ import annotations
+
+import re
+
 #: An agent's id (as the game files write it, lower-cased) -> (name, role, (Q ability `ABILITY_1`,
 #: E `ABILITY_2`, C `GRENADE_ABILITY`, X `ULTIMATE`)). A game file names its agents by id only.
 AGENTS = {
@@ -78,6 +82,60 @@ MAPS = {
 SLOTS = {"ABILITY_1": "Q", "ABILITY_2": "E", "GRENADE_ABILITY": "C", "ULTIMATE": "X"}
 #: The spike's id (an inventory item in slot LEVEL).
 SPIKE = "0afb2636-4093-c63b-4ef1-1e97966e2a3e"
+
+#: The kits before a patch gave an agent's keys other abilities (the patch notes at playvalorant.com: 9.10 made Curveball
+#: the signature ability, 10.04 GravNet, 11.10 Cove, with Storm Surge in Cascade's place): agent -> (the first version
+#: with today's kit, the kit before it). Agrees with the charges in the game files: Phoenix's Q has two (Curveball) and
+#: his E burns (Hot Hands), Harbor's C has two (Cascade), and the free one a round is always E.
+KITS_BEFORE = {
+    "Phoenix": ((9, 10), ("Curveball", "Hot Hands", "Blaze", "Run it Back")),
+    "Deadlock": ((10, 4), ("Sonic Sensor", "Barrier Mesh", "GravNet", "Annihilation")),
+    "Harbor": ((11, 10), ("Cove", "High Tide", "Cascade", "Reckoning")),
+}
+
+#: The ends of the catalogue's ability ids (`gamedata.valorant_catalog`: the text table's own key) of today's kit, for the
+#: agents where they are not 1, 2, grenade, ultimate. None: the catalogue has no such ability (an id of its name then).
+ID_ENDS = {
+    "Astra": ('q', '4', 'c', 'x'),
+    "Chamber": ('1', 'e', 'grenade', 'ultimate'),
+    "Deadlock": ('1', 'grenade', '2', 'ultimate'),
+    "Fade": ('q', 'e', '4', 'x'),
+    "Hush": (None, None, None, None),
+    "Iso": ('q', 'e', '4', 'x'),
+    "Jett": ('q', 'e', '4', 'x'),
+    "Phoenix": ('2', '1', 'grenade', 'ultimate'),
+    "Skye": ('1', '2', '3', 'ultimate'),
+    "Tejo": ('1', '2', '3', None),
+    "Veto": ('q', None, '4', 'x'),
+    "Vyse": ('1', '2', '3', 'ultimate'),
+}
+
+
+def version_of(text: object) -> tuple[int, int] | None:
+    """`"08.04.00.2371884"` -> (8, 4)."""
+    parts = str(text or "").split(".")
+    return (int(parts[0]), int(parts[1])) if len(parts) > 1 and parts[0].isdigit() and parts[1].isdigit() else None
+
+
+def kit(agent: str, version: object = None) -> tuple[str, ...]:
+    """An agent's abilities by key (Q, E, C, X) in a game version (`gameVersion`; none: today's)."""
+    before, v = KITS_BEFORE.get(agent), version_of(version)
+    if before and v and v < before[0]:
+        return before[1]
+    return next((a[2] for a in AGENTS.values() if a[0] == agent), ())
+
+
+def ability_id(agent: str | None, ability: str | None) -> str | None:
+    """The catalogue's id of an ability (`Sova`, `Shock Bolt` -> `sova-1`), whichever key it lay on; None: no ability of the agent's."""
+    slug = lambda s: re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")  # noqa: E731
+    if not agent or not ability:
+        return None
+    now = kit(agent)
+    if ability in now:
+        end = ID_ENDS.get(agent, ("1", "2", "grenade", "ultimate"))[now.index(ability)]
+        return f"{slug(agent)}-{end or slug(ability)}"
+    return f"{slug(agent)}-{slug(ability)}" if ability in KITS_BEFORE.get(agent, (0, ()))[1] else None
+
 
 #: The agents' working names (valorant-api's `developerName`, and the names of their text tables where those
 #: differ), lower-cased -> their names. A hazard names its agent this way (`DmgType_Hunter_X_Laser_C`: Sova's ultimate).
