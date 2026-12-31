@@ -159,7 +159,7 @@ SPEC = Spec(
         Task("convert", "Convert replays",
              [Input("src", "Folder with .rofl or .vrf replays", "folder", default=_src),
               Input("out", "Where the results go", "folder",
-                    default=lambda levels: str(paths.data_dir() / "matches" / "riot"))],
+                    default=lambda levels: str(paths.converted_dir("riot")))],
              _convert,
              help="each replay's open parts: <replay>.json and a table (.csv)"),
     ],
