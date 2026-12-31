@@ -1,5 +1,11 @@
 # Changelog
 
+
+## Unreleased
+
+- `lol`: a champion who is dead as a minute's places are taken has `alive` 0 on that row; before, 3DHeat showed them back
+  in the game.
+
 ## 0.7.0
 
 **On Windows, and you use this program on its own (without the 3DHeat app)? Please download this version once by hand.**

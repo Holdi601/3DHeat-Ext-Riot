@@ -183,6 +183,18 @@ def test_lol_match(tmp_path, v4):
     assert "role" not in doc["players"][1]
 
 
+def test_lol_a_champion_dead_at_the_minute_is_not_alive(tmp_path):
+    path = lol_game(tmp_path / "in")
+    game = json.loads(gzip.decompress(path.read_bytes()))
+    for i, health in enumerate((600, 0, 600)):
+        game["info"]["frames"][i]["participantFrames"]["6"]["championStats"] = {"health": health, "healthMax": 600}
+    path.write_bytes(gzip.compress(json.dumps(game).encode()))
+    files, _ = lol.convert(path, tmp_path / "out")
+    rows = [r for r in pq.read_table(files[0]).to_pylist() if r["event"] == "position"]
+    assert [r["alive"] for r in rows if r["playerId"] == 6] == [1, 0, 1]
+    assert [r["alive"] for r in rows if r["playerId"] == 1] == [1, 1, 1]  # a file that states no health
+
+
 def test_lol_death_recap(tmp_path):
     files, _ = lol.convert(lol_game(tmp_path / "in"), tmp_path / "out")
     rows = pq.read_table(files[2]).to_pylist()

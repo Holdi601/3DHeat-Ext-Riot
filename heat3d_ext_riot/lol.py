@@ -266,7 +266,7 @@ def convert_match(timeline: dict[str, Any], data: dict[str, Any] | None, match: 
                 continue
             c = f.get("championStats") or {}
             main.append({"match": match, "time": t, "event": "position", **who(pid), **skills(pid), "x": pos["x"], "y": pos["y"],
-                         "z": 0.0, "alive": 1, "life": lives[pid], "level": f.get("level"), "xp": f.get("xp"),
+                         "z": 0.0, "alive": int(c.get("health") != 0), "life": lives[pid], "level": f.get("level"), "xp": f.get("xp"),
                          "money": f.get("currentGold"), "gold": f.get("totalGold"), "minions": f.get("minionsKilled"),
                          "jungleMinions": f.get("jungleMinionsKilled"), "health": c.get("health"), "healthMax": c.get("healthMax"),
                          "power": c.get("power"), "powerMax": c.get("powerMax")})
