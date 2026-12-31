@@ -8,8 +8,8 @@
 - **Older VALORANT tournament matches show ability uses.** Matches of 2022 had none. Convert them again to get them.
 - **League of Legends is new.** Match data from Riot becomes a match in 3DHeat: places once a minute, kills,
   objectives and skill points.
-- **Every conversion tells you whether it is complete.** It looks for missing players, impossible positions, missing
-  kills and a missing end, and says what is not right.
+- **Every converted VALORANT match tells you whether it is complete.** It looks for missing players, impossible
+  positions, missing kills and a missing end, and says what is not right.
 - **Converted matches show up in the Library by themselves.** A folder you chose yourself stays as it is, and
   matches converted before stay where they are.
 - **Coming from 0.6.0 or older:** updating inside the old program does not work on Windows. Close it, click the file
