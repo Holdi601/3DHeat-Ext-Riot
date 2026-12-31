@@ -1,11 +1,6 @@
 # Changelog
 
 
-## Unreleased
-
-- `lol`: a champion who is dead as a minute's places are taken has `alive` 0 on that row; before, 3DHeat showed them back
-  in the game.
-
 ## 0.7.0
 
 **On Windows, and you use this program on its own (without the 3DHeat app)? Please download this version once by hand.**
@@ -18,6 +13,8 @@ Versions before this one close when they try to update themselves, and stay the 
 You only do this once: from this version on, the program's own update works. Tools you installed in the 3DHeat app are
 updated by the app; there is nothing to do.
 
+- `lol`: a champion who is dead as a minute's places are taken has `alive` 0 on that row; before, 3DHeat showed them back
+  in the game.
 - Every conversion checks itself: are all people of the replay there, inside the map, moving at a plausible speed,
   for the whole length, with their kills and the winner? The answer, `good` or `incomplete` with the reason, is in the
   table's footer (`heat3d_check`), in the match document (`selfCheck.check`) and on one `HEAT3D_CHECK` line per file

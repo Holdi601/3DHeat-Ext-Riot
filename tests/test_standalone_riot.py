@@ -45,7 +45,7 @@ def test_tasks(tmp_path, monkeypatch):
     assert listing.argv({}, levels) == ["heat3d-riot-replays", "list"]
     src, out = convert.inputs
     assert src.default(levels) == str(lol)
-    assert out.default(levels) == str(paths.data_dir() / "matches" / "riot")
+    assert out.default(levels) == str(paths.converted_dir("riot"))
     assert convert.argv({"src": "r", "out": "o"}, levels) == ["heat3d-riot-replays", "convert", "r", "-o", "o"]
     assert convert.argv({"src": "", "out": "o"}, levels) == ["heat3d-riot-replays", "convert", "-o", "o"]
 
